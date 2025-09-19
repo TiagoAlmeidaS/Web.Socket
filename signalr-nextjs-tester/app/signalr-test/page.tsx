@@ -2,6 +2,9 @@
 import { useState, useEffect, useRef } from 'react'
 import * as signalR from '@microsoft/signalr'
 import { Send, Wifi, WifiOff, Trash2, RefreshCw } from 'lucide-react'
+import { useAuth } from '../hooks/useAuth'
+import LoginForm from '../components/LoginForm'
+import UserInfo from '../components/UserInfo'
 
 export default function SignalRTester() {
   const [connection, setConnection] = useState<signalR.HubConnection | null>(null)
@@ -12,6 +15,8 @@ export default function SignalRTester() {
   const [message, setMessage] = useState('Olá! Teste do SignalR funcionando!')
   const [logs, setLogs] = useState<string[]>([])
   const logRef = useRef<HTMLDivElement>(null)
+  
+  const { isAuthenticated, getAuthHeaders, token } = useAuth()
 
   const addLog = (message: string) => {
     const timestamp = new Date().toLocaleTimeString()
@@ -29,8 +34,19 @@ export default function SignalRTester() {
       setConnecting(true)
       addLog('🔄 Conectando...')
       
+      if (!isAuthenticated) {
+        addLog('❌ Você precisa estar logado para conectar ao SignalR')
+        return
+      }
+
+      const authHeaders = getAuthHeaders()
+      addLog(`🔐 Usando token de autenticação: ${token ? 'Sim' : 'Não'}`)
+      
       const newConnection = new signalR.HubConnectionBuilder()
-        .withUrl(hubUrl)
+        .withUrl(hubUrl, {
+          accessTokenFactory: () => token || '',
+          headers: authHeaders
+        })
         .withAutomaticReconnect()
         .build()
 
@@ -111,6 +127,13 @@ export default function SignalRTester() {
           🔌 MegaWish SignalR Test Client
         </h1>
 
+        {/* Authentication Section */}
+        {!isAuthenticated ? (
+          <LoginForm />
+        ) : (
+          <UserInfo />
+        )}
+
         {/* Status & Connection */}
         <div className="bg-white rounded-lg shadow-md p-6 mb-6">
           <h2 className="text-xl font-semibold mb-4 flex items-center gap-2">
@@ -139,11 +162,11 @@ export default function SignalRTester() {
             <div className="flex gap-2">
               <button
                 onClick={connect}
-                disabled={connected || connecting}
+                disabled={connected || connecting || !isAuthenticated}
                 className="flex items-center gap-2 bg-blue-500 text-white px-4 py-2 rounded-md hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <RefreshCw className={`w-4 h-4 ${connecting ? 'animate-spin' : ''}`} />
-                Conectar
+                {!isAuthenticated ? 'Faça login primeiro' : 'Conectar'}
               </button>
               
               <button
@@ -183,11 +206,11 @@ export default function SignalRTester() {
             
             <button
               onClick={sendMessage}
-              disabled={!connected}
+              disabled={!connected || !isAuthenticated}
               className="flex items-center justify-center gap-2 bg-green-500 text-white px-6 py-3 rounded-md hover:bg-green-600 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Send className="w-4 h-4" />
-              Enviar Mensagem
+              {!isAuthenticated ? 'Faça login primeiro' : 'Enviar Mensagem'}
             </button>
           </div>
         </div>
